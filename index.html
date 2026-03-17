@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎈 Balloon Blast Pro</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* UI Panel */
+        .ui-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+            background: rgba(255, 255, 255, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            color: white;
+            font-weight: 600;
+            font-size: 18px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .timer {
+            background: rgba(255, 193, 7, 0.3);
+            padding: 10px 20px;
+            border-radius: 25px;
+            border: 2px solid #ffc107;
+        }
+
+        .level-badge {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            padding: 10px 20px;
+            border-radius: 25px;
+            color: white;
+            font-weight: bold;
+        }
+
+        .lives {
+            display: flex;
+            gap: 5px;
+        }
+
+        .life {
+            font-size: 24px;
+            animation: heartbeat 1.5s ease-in-out infinite;
+        }
+
+        .life.lost {
+            animation: shake 0.5s ease-in-out;
+            opacity: 0.3;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* Balloons */
+        .balloon {
+            position: absolute;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 10;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            box-shadow: 
+                0 10px 30px rgba(0,0,0,0.3),
+                inset 0 2px 0 rgba(255,255,255,0.3);
+        }
+
+        .balloon::before {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 30px;
+            background: linear-gradient(to bottom, #444, #999);
+            border-radius: 2px;
+        }
+
+        .balloon:hover {
+            transform: scale(1.1);
+            z-index: 20;
+        }
+
+        .balloon.bonus {
+            box-shadow: 
+                0 0 30px rgba(255, 215, 0, 0.8),
+                0 10px 30px rgba(0,0,0,0.3),
+                inset 0 2px 0 rgba(255,255,255,0.3);
+            animation: glow 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes glow {
+            from { box-shadow: 0 0 30px rgba(255, 215, 0, 0.8); }
+            to { box-shadow: 0 0 50px rgba(255, 215, 0, 1); }
+        }
+
+        .balloon.popping {
+            animation: explode 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+            pointer-events: none;
+        }
+
+        @keyframes explode {
+            0% {
+                transform: scale(1) rotate(0deg);
+                opacity: 1;
+            }
+            30% {
+                transform: scale(1.4) rotate(20deg);
+            }
+            100% {
+                transform: scale(0) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        /* Particles */
+        .particle-system {
+            position: absolute;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        /* Power-up */
+        .powerup {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, #ffd700, #ffed4a);
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.7);
+            z-index: 12;
+            animation: powerupFloat 2s ease-in-out infinite;
+        }
+
+        @keyframes powerupFloat {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(180deg); }
+        }
+
+        /* Game Over Screen */
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 10000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.5s ease;
+        }
+
+        .game-over.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .game-over h1 {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: rainbow 3s linear infinite;
+        }
+
+        @keyframes rainbow {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        .high-score {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            opacity: 0.9;
+        }
+
+        .btn {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 0 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.4);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        /* Audio Controls */
+        .audio-toggle {
+            background: rgba(255,255,255,0.2);
+            border: 2px solid rgba(255,255,255,0.3);
+            padding: 10px;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .stats {
+                flex-direction: column;
+                gap: 15px;
+                font-size: 16px;
+            }
+            
+            .game-over h1 {
+                font-size: 2.5rem;
+            }
+            
+            .btn {
+                padding: 12px 30px;
+                font-size: 1rem;
+                margin: 5px;
+            }
+        }
+
+        /* Pause overlay */
+        .paused {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 9999;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .paused.show {
+            opacity: 1;
+            visibility: visible;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container" id="gameContainer">
+        <!-- UI -->
+        <div class="ui-panel">
+            <div class="stats">
+                <div>Score: <span id="score">0</span></div>
+                <div class="timer">Time: <span id="timer">60</span>s</div>
+                <div class="level-badge">Level <span id="level">1</span></div>
+            </div>
+            <div class="stats">
+                <div class="lives" id="lives">
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                    <span class="life">❤️</span>
+                </div>
+                <button class="audio-toggle" id="audioToggle" title="Toggle Sound">🔊</button>
+            </div>
+        </div>
+
+        <!-- Game Over -->
+        <div class="game-over" id="gameOver">
+            <h1>🎉 Game Over! 🎉</h1>
+            <div class="high-score">
+                Score: <span id="finalScore">0</span><br>
+                <span id="highScoreText">High Score: 0</span>
+            </div>
+            <div>
+                <button class="btn" onclick="game.restart()">Play Again</button>
+                <button class="btn" onclick="game.togglePause()">Menu</button>
+            </div>
+        </div>
+
+        <!-- Pause Screen -->
+        <div class="paused" id="pauseScreen">
+            <h2>⏸️ Paused</h2>
+            <button class="btn" onclick="game.togglePause()">Resume</button>
+        </div>
+    </div>
+
+    <!-- Audio Context -->
+    <audio id="popSound" preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVFApGn+DyvmwhBSxH7/2QQAoUXrTp66hVF
